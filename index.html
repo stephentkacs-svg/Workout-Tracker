@@ -1,0 +1,1814 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>P90X Workout Logger & Google Health Bridge</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-900 pb-24">
+
+  <!-- Sticky Top App Header -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 px-3.5 py-2.5 shadow-2xs">
+    <div class="max-w-lg mx-auto flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center font-extrabold text-xs tracking-tight shrink-0 shadow-xs">
+          P90X
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <h1 class="text-sm font-extrabold text-slate-900 truncate leading-tight">P90X Logger</h1>
+            <span class="px-1.5 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200 text-[9px] font-bold uppercase tracking-wide shrink-0">
+              Google Health Bridge
+            </span>
+          </div>
+          <p class="text-[10px] font-medium text-slate-500 truncate">Resistance &amp; Core Tracker</p>
+        </div>
+      </div>
+
+      <!-- Workout Count & Session Timer Badge -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button type="button" onclick="toggleSessionTimer()" id="headerTimerBtn"
+          title="Tap to start/pause session timer"
+          class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-bold border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 transition">
+          <span id="headerTimerDot" class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+          <span id="headerTimerText">00:00</span>
+        </button>
+        <button type="button" onclick="switchTab('history')" id="headerCountBadge"
+          class="inline-flex items-center px-2 py-1 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 transition">
+          0 Logged
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast Notification Banner (Replaces alert) -->
+  <div id="toastContainer" class="fixed top-14 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md pointer-events-none transition-all duration-200 opacity-0 -translate-y-2">
+    <div id="toastBox" class="rounded-xl px-3.5 py-2.5 shadow-lg border text-xs font-semibold flex items-center justify-between gap-2 bg-slate-900 text-white border-slate-700">
+      <span id="toastMessage">Saved!</span>
+    </div>
+  </div>
+
+  <!-- Main Content Container -->
+  <main id="appMain" class="flex-1 w-full max-w-lg mx-auto px-3 pt-3 space-y-3">
+    <!-- Rendered dynamically by renderApp() -->
+  </main>
+
+  <!-- Google Health Activity Mapping Modal -->
+  <div id="mappingModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-xs p-3">
+    <div class="bg-white w-full max-w-md rounded-2xl border border-slate-200 shadow-xl p-4 space-y-3.5">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-rose-600">Google Health Activity Match</span>
+          <h3 id="modalExerciseName" class="text-base font-extrabold text-slate-900 leading-snug mt-0.5">Exercise Name</h3>
+        </div>
+        <button type="button" onclick="closeMappingModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="space-y-2">
+        <label class="block text-xs font-bold text-slate-700">Google Health Activity Name</label>
+        <input type="text" id="modalMappingInput" placeholder="e.g., Pushups, Pullups, Bicep Curl..."
+          class="w-full h-11 px-3 rounded-xl bg-slate-50 border border-slate-300 text-sm font-semibold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        <p class="text-[11px] text-slate-500">Pick a standard Google Health activity below or enter any custom name:</p>
+      </div>
+
+      <!-- Quick Suggested Google Health Activities -->
+      <div id="modalSuggestions" class="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto p-1">
+        <!-- Populated dynamically -->
+      </div>
+
+      <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+        <button type="button" onclick="resetSingleMapping()"
+          class="px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition">
+          Reset Default
+        </button>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="closeMappingModal()"
+            class="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">
+            Cancel
+          </button>
+          <button type="button" onclick="saveMappingModal()"
+            class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 shadow-xs transition">
+            Save Match
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirmation Modal (Replaces window.confirm) -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl border border-slate-200 shadow-xl p-4 space-y-3">
+      <h3 id="confirmTitle" class="text-base font-extrabold text-slate-900">Confirm Action</h3>
+      <p id="confirmBody" class="text-xs text-slate-600 leading-relaxed">Are you sure?</p>
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button type="button" onclick="closeConfirmModal()"
+          class="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">
+          Cancel
+        </button>
+        <button type="button" id="confirmAcceptBtn"
+          class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 shadow-xs transition">
+          Confirm
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Navigation Bar (3 Tabs: Workout, Google Health, History) -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 py-1.5 shadow-lg">
+    <div class="max-w-lg mx-auto grid grid-cols-3 gap-1">
+      <button type="button" onclick="switchTab('workout')" id="navBtn-workout"
+        class="flex flex-col items-center justify-center py-1.5 px-2 rounded-xl text-blue-600 bg-blue-50 font-bold transition">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+        </svg>
+        <span class="text-[11px]">Workout</span>
+      </button>
+
+      <button type="button" onclick="switchTab('health')" id="navBtn-health"
+        class="flex flex-col items-center justify-center py-1.5 px-2 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 font-semibold transition">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+        </svg>
+        <span class="text-[11px]">Google Health</span>
+      </button>
+
+      <button type="button" onclick="switchTab('history')" id="navBtn-history"
+        class="flex flex-col items-center justify-center py-1.5 px-2 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 font-semibold transition">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        <span class="text-[11px]">History</span>
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    // =========================================================================
+    // 1. P90X WORKOUT DEFINITIONS & GOOGLE HEALTH ACTIVITY MAPPINGS
+    // =========================================================================
+    const DEFAULT_GH_MAPPINGS = {
+      // Push-ups & Chest
+      "Standard Push-Ups": "Pushups",
+      "Military Push-Ups": "Pushups",
+      "Wide Fly Push-Ups": "Pushups",
+      "Decline Push-Ups": "Pushups",
+      "Diamond Push-Ups": "Pushups",
+      "Dive-Bomber Push-Ups": "Pushups",
+      "Slow-Motion 3-in-1 Push-Ups": "Pushups",
+      "Plange Push-Ups": "Pushups",
+      "Floor Flys": "Dumbbell Chest Fly",
+      "Two-Twitch Speed Push-Ups": "Pushups",
+      "Side-to-Side Push-Ups": "Pushups",
+      "One-Arm Push-Ups": "Pushups",
+      "Clap or Plyo Push-Ups": "Pushups",
+      "One-Arm Balance Push-Ups": "Pushups",
+      "Fly-Row-Presses": "Dumbbell Bench Press",
+
+      // Pull-ups & Back
+      "Wide Front Pull-Ups": "Pullups",
+      "Chin-Ups": "Chin-ups",
+      "Reverse Grip Chin-Ups": "Chin-ups",
+      "Close-Grip Overhand Pull-Ups": "Pullups",
+      "Heavy Pants": "Bent-Over Dumbbell Row",
+      "Lawnmowers": "Single-Arm Dumbbell Row",
+      "Back Flys": "Rear Delt Fly",
+      "Switch Grip Pull-Ups": "Pullups",
+      "Elbows-Out Lawnmowers": "Bent-Over Dumbbell Row",
+      "Corn Cob Pull-Ups": "Pullups",
+      "Reverse Grip Bent-Over Rows": "Bent-Over Dumbbell Row",
+      "Towel Pull-Ups": "Pullups",
+      "Congdon Locomotives": "Bent-Over Dumbbell Row",
+      "Seated Bent-Over Back Flys": "Rear Delt Fly",
+      "Max Rep Pull-Ups": "Pullups",
+      "Superman": "Back Extension",
+
+      // Shoulders
+      "Alternating Shoulder Presses": "Dumbbell Shoulder Press",
+      "Deep Swimmer's Presses": "Dumbbell Shoulder Press",
+      "Upright Rows": "Upright Row",
+      "Seated Two-Angle Shoulder Flys": "Lateral Raise",
+      "In & Out Straight-Arm Shoulder Flys": "Lateral Raise",
+      "In & Out Shoulder Flys": "Lateral Raise",
+      "Pike Presses": "Pike Pushup",
+      "Scarecrows": "Shoulder External Rotation",
+      "Y-Presses": "Dumbbell Shoulder Press",
+      "Pour Flys": "Lateral Raise",
+      "Weighted Circles": "Shoulder Raise",
+      "Slo-Mo Throws": "Front Raise",
+      "Dumbbell Cross-Body Blows": "Shadow Boxing",
+
+      // Biceps
+      "In & Out Bicep Curls": "Bicep Curl",
+      "Full Supination Concentration Curls": "Concentration Curl",
+      "Static Arm Curls": "Bicep Curl",
+      "Crouching Cohen Curls": "Concentration Curl",
+      "Congdon Curls": "Hammer Curl",
+      "Twenty-Ones": "Bicep Curl",
+      "One-Arm Cross-Body Curls": "Hammer Curl",
+      "Standing Bicep Curls": "Bicep Curl",
+      "One-Arm Concentration Curls": "Concentration Curl",
+      "Open Arm Curls": "Bicep Curl",
+      "One-Arm Corkscrew Curls": "Bicep Curl",
+      "Curl-Up/Hammer-Downs": "Hammer Curl",
+      "Hammer Curls": "Hammer Curl",
+      "In-Out Hammer Curls": "Hammer Curl",
+      "Strip-Set Curls": "Bicep Curl",
+
+      // Triceps
+      "Two-Arm Tricep Kickbacks": "Tricep Kickback",
+      "Chair Dips": "Tricep Dips",
+      "Flip-Grip Twist Tricep Kickbacks": "Tricep Kickback",
+      "Lying-Down Tricep Extensions": "Skull Crushers",
+      "Side Tri-Rises": "Tricep Pushup",
+      "Overhead Tricep Extensions": "Overhead Tricep Extension",
+      "Lying Tricep Extensions": "Skull Crushers",
+      "Side-Leaning Tricep Extensions": "Overhead Tricep Extension",
+      "Throw the Bomb": "Overhead Tricep Extension",
+      "Front-to-Back Tricep Extensions": "Tricep Kickback",
+
+      // Legs
+      "Balance Lunges": "Lunges",
+      "Calf-Raise Squats": "Squats",
+      "Super Skaters": "Skater Jumps",
+      "Wall Squats": "Wall Sit",
+      "Step Back Lunges": "Reverse Lunges",
+      "Alternating Side Lunges": "Side Lunges",
+      "Single-Leg Wall Squats": "Wall Sit",
+      "Dead-Lift Squats": "Dumbbell Deadlift",
+      "Three-Way Lunges": "Lunges",
+      "Sneaky Lunges": "Walking Lunges",
+      "Chair Salutations": "Wall Sit",
+      "Toe-Roll Iso Lunges": "Split Squats",
+      "Groucho Walk": "Squat Hold",
+      "Calf Raises (Toes Out, Parallel, Toes In)": "Calf Raises",
+      "80-20 Siebers Speed Squats": "Squats",
+
+      // Ab Ripper X
+      "In & Outs": "Crunches",
+      "Bicycles": "Bicycle Crunches",
+      "Crunchy Frog": "Crunches",
+      "Cross-Leg/Wide-Leg Sit-Ups": "Sit-ups",
+      "Fifer Scissors": "Leg Raises",
+      "Hip Rock & Raise": "Reverse Crunches",
+      "Pulse-Ups": "Reverse Crunches",
+      "V-Up/Roll-Up Combos": "V-Ups",
+      "Oblique V-Ups": "Side Crunches",
+      "Leg Climbs": "Sit-ups",
+      "Mason Twist": "Russian Twists"
+    };
+
+    const COMMON_GH_ACTIVITIES = [
+      "Pushups", "Pullups", "Chin-ups", "Dumbbell Bench Press", "Dumbbell Chest Fly",
+      "Bent-Over Dumbbell Row", "Single-Arm Dumbbell Row", "Rear Delt Fly", "Back Extension",
+      "Dumbbell Shoulder Press", "Upright Row", "Lateral Raise", "Front Raise", "Pike Pushup",
+      "Bicep Curl", "Hammer Curl", "Concentration Curl", "Tricep Kickback", "Tricep Dips",
+      "Overhead Tricep Extension", "Skull Crushers", "Squats", "Lunges", "Reverse Lunges",
+      "Side Lunges", "Dumbbell Deadlift", "Wall Sit", "Calf Raises", "Crunches",
+      "Sit-ups", "Bicycle Crunches", "Leg Raises", "Reverse Crunches", "V-Ups", "Russian Twists"
+    ];
+
+    function ex(id, name, roundLabel, timed) {
+      return {
+        id: id,
+        name: name,
+        round: roundLabel || "",
+        timed: Boolean(timed)
+      };
+    }
+
+    // Complete 6 Resistance & Core P90X Workouts in Exact DVD Order
+    const P90X_WORKOUTS = [
+      {
+        id: "chest_back",
+        name: "Chest & Back",
+        shortName: "Chest & Back",
+        defaultMinutes: 53,
+        exercises: [
+          // Round 1 (12 sets)
+          ex("cb_01", "Wide Front Pull-Ups", "Round 1"),
+          ex("cb_02", "Standard Push-Ups", "Round 1"),
+          ex("cb_03", "Chin-Ups", "Round 1"),
+          ex("cb_04", "Military Push-Ups", "Round 1"),
+          ex("cb_05", "Close-Grip Overhand Pull-Ups", "Round 1"),
+          ex("cb_06", "Wide Fly Push-Ups", "Round 1"),
+          ex("cb_07", "Heavy Pants", "Round 1"),
+          ex("cb_08", "Decline Push-Ups", "Round 1"),
+          ex("cb_09", "Lawnmowers", "Round 1"),
+          ex("cb_10", "Dive-Bomber Push-Ups", "Round 1"),
+          ex("cb_11", "Back Flys", "Round 1"),
+          ex("cb_12", "Diamond Push-Ups", "Round 1"),
+          // Round 2 (12 sets in exact P90X order)
+          ex("cb_13", "Wide Front Pull-Ups", "Round 2"),
+          ex("cb_14", "Standard Push-Ups", "Round 2"),
+          ex("cb_15", "Chin-Ups", "Round 2"),
+          ex("cb_16", "Military Push-Ups", "Round 2"),
+          ex("cb_17", "Close-Grip Overhand Pull-Ups", "Round 2"),
+          ex("cb_18", "Wide Fly Push-Ups", "Round 2"),
+          ex("cb_19", "Heavy Pants", "Round 2"),
+          ex("cb_20", "Decline Push-Ups", "Round 2"),
+          ex("cb_21", "Lawnmowers", "Round 2"),
+          ex("cb_22", "Dive-Bomber Push-Ups", "Round 2"),
+          ex("cb_23", "Back Flys", "Round 2"),
+          ex("cb_24", "Diamond Push-Ups", "Round 2")
+        ]
+      },
+      {
+        id: "shoulders_arms",
+        name: "Shoulders & Arms",
+        shortName: "Shoulders & Arms",
+        defaultMinutes: 60,
+        exercises: [
+          // Block 1 (Rounds 1 & 2)
+          ex("sa_01", "Alternating Shoulder Presses", "Round 1"),
+          ex("sa_02", "In & Out Bicep Curls", "Round 1"),
+          ex("sa_03", "Two-Arm Tricep Kickbacks", "Round 1"),
+          ex("sa_04", "Alternating Shoulder Presses", "Round 2"),
+          ex("sa_05", "In & Out Bicep Curls", "Round 2"),
+          ex("sa_06", "Two-Arm Tricep Kickbacks", "Round 2"),
+          // Block 2 (Rounds 1 & 2)
+          ex("sa_07", "Deep Swimmer's Presses", "Round 1"),
+          ex("sa_08", "Full Supination Concentration Curls", "Round 1"),
+          ex("sa_09", "Chair Dips", "Round 1"),
+          ex("sa_10", "Deep Swimmer's Presses", "Round 2"),
+          ex("sa_11", "Full Supination Concentration Curls", "Round 2"),
+          ex("sa_12", "Chair Dips", "Round 2"),
+          // Block 3 (Rounds 1 & 2)
+          ex("sa_13", "Upright Rows", "Round 1"),
+          ex("sa_14", "Static Arm Curls", "Round 1"),
+          ex("sa_15", "Flip-Grip Twist Tricep Kickbacks", "Round 1"),
+          ex("sa_16", "Upright Rows", "Round 2"),
+          ex("sa_17", "Static Arm Curls", "Round 2"),
+          ex("sa_18", "Flip-Grip Twist Tricep Kickbacks", "Round 2"),
+          // Block 4 (Rounds 3 & 4)
+          ex("sa_19", "Seated Two-Angle Shoulder Flys", "Round 3"),
+          ex("sa_20", "Crouching Cohen Curls", "Round 3"),
+          ex("sa_21", "Lying-Down Tricep Extensions", "Round 3"),
+          ex("sa_22", "Seated Two-Angle Shoulder Flys", "Round 4"),
+          ex("sa_23", "Crouching Cohen Curls", "Round 4"),
+          ex("sa_24", "Lying-Down Tricep Extensions", "Round 4"),
+          // Block 5 (Rounds 3 & 4)
+          ex("sa_25", "In & Out Straight-Arm Shoulder Flys", "Round 3"),
+          ex("sa_26", "Congdon Curls", "Round 3"),
+          ex("sa_27", "Side Tri-Rises", "Round 3"),
+          ex("sa_28", "In & Out Straight-Arm Shoulder Flys", "Round 4"),
+          ex("sa_29", "Congdon Curls", "Round 4"),
+          ex("sa_30", "Side Tri-Rises", "Round 4")
+        ]
+      },
+      {
+        id: "legs_back",
+        name: "Legs & Back",
+        shortName: "Legs & Back",
+        defaultMinutes: 59,
+        exercises: [
+          ex("lb_01", "Balance Lunges", "Set 1"),
+          ex("lb_02", "Calf-Raise Squats", "Set 2"),
+          ex("lb_03", "Reverse Grip Chin-Ups", "Set 3"),
+          ex("lb_04", "Super Skaters", "Set 4"),
+          ex("lb_05", "Wall Squats", "Set 5 (Sec)", true),
+          ex("lb_06", "Wide Front Pull-Ups", "Set 6"),
+          ex("lb_07", "Step Back Lunges", "Set 7"),
+          ex("lb_08", "Alternating Side Lunges", "Set 8"),
+          ex("lb_09", "Close-Grip Overhand Pull-Ups", "Set 9"),
+          ex("lb_10", "Single-Leg Wall Squats", "Set 10 (Sec)", true),
+          ex("lb_11", "Dead-Lift Squats", "Set 11"),
+          ex("lb_12", "Switch Grip Pull-Ups", "Set 12"),
+          ex("lb_13", "Three-Way Lunges", "Set 13"),
+          ex("lb_14", "Sneaky Lunges", "Set 14"),
+          ex("lb_15", "Reverse Grip Chin-Ups", "Set 15"),
+          ex("lb_16", "Chair Salutations", "Set 16 (Sec)", true),
+          ex("lb_17", "Toe-Roll Iso Lunges", "Set 17"),
+          ex("lb_18", "Wide Front Pull-Ups", "Set 18"),
+          ex("lb_19", "Groucho Walk", "Set 19 (Sec)", true),
+          ex("lb_20", "Calf Raises (Toes Out, Parallel, Toes In)", "Set 20"),
+          ex("lb_21", "Close-Grip Overhand Pull-Ups", "Set 21"),
+          ex("lb_22", "80-20 Siebers Speed Squats", "Set 22"),
+          ex("lb_23", "Switch Grip Pull-Ups", "Set 23")
+        ]
+      },
+      {
+        id: "chest_shoulders_triceps",
+        name: "Chest, Shoulders & Triceps",
+        shortName: "Chest/Shld/Tri",
+        defaultMinutes: 56,
+        exercises: [
+          // Round 1
+          ex("cst_01", "Slow-Motion 3-in-1 Push-Ups", "Round 1"),
+          ex("cst_02", "In & Out Shoulder Flys", "Round 1"),
+          ex("cst_03", "Chair Dips", "Round 1"),
+          ex("cst_04", "Plange Push-Ups", "Round 1"),
+          ex("cst_05", "Pike Presses", "Round 1"),
+          ex("cst_06", "Side Tri-Rises", "Round 1"),
+          ex("cst_07", "Floor Flys", "Round 1"),
+          ex("cst_08", "Scarecrows", "Round 1"),
+          ex("cst_09", "Overhead Tricep Extensions", "Round 1"),
+          ex("cst_10", "Two-Twitch Speed Push-Ups", "Round 1"),
+          ex("cst_11", "Y-Presses", "Round 1"),
+          ex("cst_12", "Lying Tricep Extensions", "Round 1"),
+          // Round 2
+          ex("cst_13", "Side-to-Side Push-Ups", "Round 2"),
+          ex("cst_14", "Pour Flys", "Round 2"),
+          ex("cst_15", "Side-Leaning Tricep Extensions", "Round 2"),
+          ex("cst_16", "One-Arm Push-Ups", "Round 2"),
+          ex("cst_17", "Weighted Circles", "Round 2"),
+          ex("cst_18", "Throw the Bomb", "Round 2"),
+          ex("cst_19", "Clap or Plyo Push-Ups", "Round 2"),
+          ex("cst_20", "Slo-Mo Throws", "Round 2"),
+          ex("cst_21", "Front-to-Back Tricep Extensions", "Round 2"),
+          ex("cst_22", "One-Arm Balance Push-Ups", "Round 2"),
+          ex("cst_23", "Fly-Row-Presses", "Round 2"),
+          ex("cst_24", "Dumbbell Cross-Body Blows", "Round 2")
+        ]
+      },
+      {
+        id: "back_biceps",
+        name: "Back & Biceps",
+        shortName: "Back & Biceps",
+        defaultMinutes: 52,
+        exercises: [
+          // Round 1
+          ex("bb_01", "Wide Front Pull-Ups", "Round 1"),
+          ex("bb_02", "Lawnmowers", "Round 1"),
+          ex("bb_03", "Twenty-Ones", "Round 1"),
+          ex("bb_04", "One-Arm Cross-Body Curls", "Round 1"),
+          ex("bb_05", "Switch Grip Pull-Ups", "Round 1"),
+          ex("bb_06", "Elbows-Out Lawnmowers", "Round 1"),
+          ex("bb_07", "Standing Bicep Curls", "Round 1"),
+          ex("bb_08", "One-Arm Concentration Curls", "Round 1"),
+          ex("bb_09", "Corn Cob Pull-Ups", "Round 1"),
+          ex("bb_10", "Reverse Grip Bent-Over Rows", "Round 1"),
+          ex("bb_11", "Open Arm Curls", "Round 1"),
+          ex("bb_12", "Static Arm Curls", "Round 1"),
+          // Round 2
+          ex("bb_13", "Towel Pull-Ups", "Round 2"),
+          ex("bb_14", "Congdon Locomotives", "Round 2"),
+          ex("bb_15", "Crouching Cohen Curls", "Round 2"),
+          ex("bb_16", "One-Arm Corkscrew Curls", "Round 2"),
+          ex("bb_17", "Chin-Ups", "Round 2"),
+          ex("bb_18", "Seated Bent-Over Back Flys", "Round 2"),
+          ex("bb_19", "Curl-Up/Hammer-Downs", "Round 2"),
+          ex("bb_20", "Hammer Curls", "Round 2"),
+          ex("bb_21", "Max Rep Pull-Ups", "Round 2"),
+          ex("bb_22", "Superman", "Round 2 (Sec)", true),
+          ex("bb_23", "In-Out Hammer Curls", "Round 2"),
+          ex("bb_24", "Strip-Set Curls", "Round 2")
+        ]
+      },
+      {
+        id: "ab_ripper_x",
+        name: "Ab Ripper X",
+        shortName: "Ab Ripper X",
+        defaultMinutes: 16,
+        exercises: [
+          ex("ab_01", "In & Outs", "25 Reps"),
+          ex("ab_02", "Bicycles", "25 Fwd / 25 Rev"),
+          ex("ab_03", "Crunchy Frog", "25 Reps"),
+          ex("ab_04", "Cross-Leg/Wide-Leg Sit-Ups", "25 Reps"),
+          ex("ab_05", "Fifer Scissors", "25 Reps"),
+          ex("ab_06", "Hip Rock & Raise", "25 Reps"),
+          ex("ab_07", "Pulse-Ups", "25 Reps"),
+          ex("ab_08", "V-Up/Roll-Up Combos", "25 Reps"),
+          ex("ab_09", "Oblique V-Ups", "25 Each Side"),
+          ex("ab_10", "Leg Climbs", "12 Each Leg"),
+          ex("ab_11", "Mason Twist", "40 Reps")
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // 2. LOCAL STORAGE STATE (ZERO CLOUD/DRIVE API DEPENDENCIES)
+    // =========================================================================
+    const STORAGE_KEYS = {
+      SELECTED_WORKOUT: "p90x_selected_workout_v3",
+      DRAFTS: "p90x_drafts_v3",
+      HISTORY: "p90x_history_v3",
+      CUSTOM_MAPPINGS: "p90x_custom_mappings_v3",
+      HEALTH_CHECKED: "p90x_health_checked_v3"
+    };
+
+    // Migrate data seamlessly from v2 storage keys if present
+    function loadMigratedJson(v3Key, v2Key, fallback) {
+      try {
+        const rawV3 = localStorage.getItem(v3Key);
+        if (rawV3) return JSON.parse(rawV3);
+        const rawV2 = localStorage.getItem(v2Key);
+        if (rawV2) {
+          localStorage.setItem(v3Key, rawV2);
+          return JSON.parse(rawV2);
+        }
+        return fallback;
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    function saveJson(key, value) {
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+      } catch (e) {
+        console.error("Failed saving to localStorage:", e);
+      }
+    }
+
+    let appState = {
+      activeTab: "workout", // 'workout' | 'health' | 'history'
+      selectedWorkoutId: localStorage.getItem(STORAGE_KEYS.SELECTED_WORKOUT) || localStorage.getItem("p90x_selected_workout_v2") || "chest_back",
+      drafts: loadMigratedJson(STORAGE_KEYS.DRAFTS, "p90x_drafts_v2", {}),
+      history: loadMigratedJson(STORAGE_KEYS.HISTORY, "p90x_history_v2", []),
+      customMappings: loadMigratedJson(STORAGE_KEYS.CUSTOM_MAPPINGS, "p90x_custom_mappings_v2", {}),
+      healthChecked: loadMigratedJson(STORAGE_KEYS.HEALTH_CHECKED, "p90x_health_checked_v2", {}),
+      selectedHistoryIndex: 0,
+      historyFilterWorkoutId: "all",
+      expandedSessionIds: {},
+      mappingEditorOpen: false,
+      mappingSearchFilter: "",
+      editingExerciseName: null,
+      // Lightweight session stopwatch
+      timerRunning: false,
+      timerSeconds: 0
+    };
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return "";
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    function getMappedActivity(exerciseName) {
+      if (appState.customMappings && appState.customMappings[exerciseName]) {
+        return appState.customMappings[exerciseName];
+      }
+      return DEFAULT_GH_MAPPINGS[exerciseName] || "Strength Training";
+    }
+
+    function getWorkoutById(id) {
+      return P90X_WORKOUTS.find(function (w) { return w.id === id; }) || P90X_WORKOUTS[0];
+    }
+
+    function getDraftForWorkout(workoutId) {
+      const w = getWorkoutById(workoutId);
+      if (!appState.drafts[workoutId]) {
+        appState.drafts[workoutId] = {
+          durationMinutes: String(w.defaultMinutes || 55),
+          entries: {}
+        };
+      }
+      return appState.drafts[workoutId];
+    }
+
+    function getLastSessionForWorkout(workoutId) {
+      for (let i = 0; i < appState.history.length; i++) {
+        if (appState.history[i].workoutId === workoutId) {
+          return appState.history[i];
+        }
+      }
+      return null;
+    }
+
+    function getLastEntryForExercise(workoutId, exerciseObj) {
+      for (let i = 0; i < appState.history.length; i++) {
+        const session = appState.history[i];
+        if (session.workoutId !== workoutId || !Array.isArray(session.entries)) continue;
+        const byId = session.entries.find(function (e) {
+          return e.exerciseId === exerciseObj.id && (e.weight || e.reps || e.notes);
+        });
+        if (byId) return { entry: byId, date: session.date };
+      }
+      for (let i = 0; i < appState.history.length; i++) {
+        const session = appState.history[i];
+        if (!Array.isArray(session.entries)) continue;
+        const byName = session.entries.find(function (e) {
+          return e.exerciseName === exerciseObj.name && (e.weight || e.reps || e.notes);
+        });
+        if (byName) return { entry: byName, date: session.date };
+      }
+      return null;
+    }
+
+    // =========================================================================
+    // 3. HEADER TIMER, BADGE, TOAST & CONFIRMATION MODAL
+    // =========================================================================
+    let timerInterval = null;
+    function toggleSessionTimer() {
+      appState.timerRunning = !appState.timerRunning;
+      const dot = document.getElementById("headerTimerDot");
+      if (appState.timerRunning) {
+        if (dot) dot.className = "w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse";
+        timerInterval = setInterval(function () {
+          appState.timerSeconds += 1;
+          updateHeaderBadges();
+        }, 1000);
+        showToast("Workout timer started");
+      } else {
+        if (dot) dot.className = "w-1.5 h-1.5 rounded-full bg-amber-500";
+        if (timerInterval) clearInterval(timerInterval);
+        showToast("Workout timer paused");
+      }
+      updateHeaderBadges();
+    }
+
+    function formatStopwatch(totalSec) {
+      const mins = Math.floor(totalSec / 60);
+      const secs = totalSec % 60;
+      return String(mins).padStart(2, "0") + ":" + String(secs).padStart(2, "0");
+    }
+
+    function updateHeaderBadges() {
+      const timerText = document.getElementById("headerTimerText");
+      if (timerText) {
+        timerText.textContent = formatStopwatch(appState.timerSeconds);
+      }
+      const countBadge = document.getElementById("headerCountBadge");
+      if (countBadge) {
+        const count = appState.history.length;
+        countBadge.textContent = count + (count === 1 ? " Logged" : " Logged");
+      }
+    }
+
+    let toastTimeout = null;
+    function showToast(message, isError) {
+      const container = document.getElementById("toastContainer");
+      const box = document.getElementById("toastBox");
+      const msg = document.getElementById("toastMessage");
+      if (!container || !box || !msg) return;
+
+      msg.textContent = message;
+      box.className = isError
+        ? "rounded-xl px-3.5 py-2.5 shadow-lg border text-xs font-semibold flex items-center justify-between gap-2 bg-rose-600 text-white border-rose-500"
+        : "rounded-xl px-3.5 py-2.5 shadow-lg border text-xs font-semibold flex items-center justify-between gap-2 bg-slate-900 text-white border-slate-700";
+
+      container.classList.remove("opacity-0", "-translate-y-2", "pointer-events-none");
+      container.classList.add("opacity-100", "translate-y-0");
+
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(function () {
+        container.classList.remove("opacity-100", "translate-y-0");
+        container.classList.add("opacity-0", "-translate-y-2", "pointer-events-none");
+      }, 2800);
+    }
+
+    let confirmCallback = null;
+    function openConfirmModal(title, body, onConfirm) {
+      document.getElementById("confirmTitle").textContent = title;
+      document.getElementById("confirmBody").textContent = body;
+      confirmCallback = onConfirm;
+      const modal = document.getElementById("confirmModal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function closeConfirmModal() {
+      const modal = document.getElementById("confirmModal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+      confirmCallback = null;
+    }
+
+    document.getElementById("confirmAcceptBtn").addEventListener("click", function () {
+      if (typeof confirmCallback === "function") {
+        confirmCallback();
+      }
+      closeConfirmModal();
+    });
+
+    // =========================================================================
+    // 4. WORKOUT LOGGING ACTIONS & DEMO SAMPLE LOADER
+    // =========================================================================
+    function switchTab(tabName) {
+      appState.activeTab = tabName;
+      ["workout", "health", "history"].forEach(function (t) {
+        const btn = document.getElementById("navBtn-" + t);
+        if (!btn) return;
+        if (t === tabName) {
+          btn.className = "flex flex-col items-center justify-center py-1.5 px-2 rounded-xl text-blue-600 bg-blue-50 font-bold transition";
+        } else {
+          btn.className = "flex flex-col items-center justify-center py-1.5 px-2 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 font-semibold transition";
+        }
+      });
+      renderApp();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function selectWorkout(workoutId) {
+      appState.selectedWorkoutId = workoutId;
+      localStorage.setItem(STORAGE_KEYS.SELECTED_WORKOUT, workoutId);
+      renderApp();
+    }
+
+    function updateDraftEntry(exerciseId, field, value) {
+      const draft = getDraftForWorkout(appState.selectedWorkoutId);
+      if (!draft.entries[exerciseId]) {
+        draft.entries[exerciseId] = { weight: "", reps: "", notes: "" };
+      }
+      draft.entries[exerciseId][field] = value;
+      saveJson(STORAGE_KEYS.DRAFTS, appState.drafts);
+    }
+
+    function updateDraftDuration(value) {
+      const draft = getDraftForWorkout(appState.selectedWorkoutId);
+      draft.durationMinutes = value;
+      saveJson(STORAGE_KEYS.DRAFTS, appState.drafts);
+    }
+
+    function copyLastSingle(exerciseId) {
+      const workout = getWorkoutById(appState.selectedWorkoutId);
+      const exerciseObj = workout.exercises.find(function (e) { return e.id === exerciseId; });
+      if (!exerciseObj) return;
+
+      const lastInfo = getLastEntryForExercise(workout.id, exerciseObj);
+      if (!lastInfo || !lastInfo.entry) {
+        showToast("No previous record for this exercise yet.", true);
+        return;
+      }
+
+      const draft = getDraftForWorkout(workout.id);
+      draft.entries[exerciseId] = {
+        weight: lastInfo.entry.weight || "",
+        reps: lastInfo.entry.reps || "",
+        notes: lastInfo.entry.notes || ""
+      };
+      saveJson(STORAGE_KEYS.DRAFTS, appState.drafts);
+      renderApp();
+      showToast("Copied last values for " + exerciseObj.name);
+    }
+
+    function fillAllLast() {
+      const workout = getWorkoutById(appState.selectedWorkoutId);
+      const draft = getDraftForWorkout(workout.id);
+      let filledCount = 0;
+
+      workout.exercises.forEach(function (exObj) {
+        const lastInfo = getLastEntryForExercise(workout.id, exObj);
+        if (lastInfo && lastInfo.entry) {
+          draft.entries[exObj.id] = {
+            weight: lastInfo.entry.weight || "",
+            reps: lastInfo.entry.reps || "",
+            notes: lastInfo.entry.notes || ""
+          };
+          filledCount++;
+        }
+      });
+
+      if (filledCount === 0) {
+        showToast("No previous history found for " + workout.name, true);
+        return;
+      }
+
+      saveJson(STORAGE_KEYS.DRAFTS, appState.drafts);
+      renderApp();
+      showToast("Filled " + filledCount + " exercises from last time");
+    }
+
+    function clearCurrentDraft() {
+      const workout = getWorkoutById(appState.selectedWorkoutId);
+      openConfirmModal(
+        "Clear Current Inputs?",
+        "This clears the unsaved weight, reps, and notes on screen for " + workout.name + ". Saved history is untouched.",
+        function () {
+          appState.drafts[workout.id] = {
+            durationMinutes: String(workout.defaultMinutes || 55),
+            entries: {}
+          };
+          saveJson(STORAGE_KEYS.DRAFTS, appState.drafts);
+          renderApp();
+          showToast("Cleared current inputs");
+        }
+      );
+    }
+
+    function finishAndSaveWorkout() {
+      const workout = getWorkoutById(appState.selectedWorkoutId);
+      const draft = getDraftForWorkout(workout.id);
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const timestamp = new Date().toISOString();
+
+      const recordedEntries = [];
+      workout.exercises.forEach(function (exObj, idx) {
+        const val = draft.entries[exObj.id] || { weight: "", reps: "", notes: "" };
+        const wStr = (val.weight || "").trim();
+        const rStr = (val.reps || "").trim();
+        const nStr = (val.notes || "").trim();
+        if (wStr !== "" || rStr !== "" || nStr !== "") {
+          recordedEntries.push({
+            order: idx + 1,
+            exerciseId: exObj.id,
+            exerciseName: exObj.name,
+            round: exObj.round || "",
+            timed: Boolean(exObj.timed),
+            googleHealthActivity: getMappedActivity(exObj.name),
+            weight: wStr,
+            reps: rStr,
+            notes: nStr
+          });
+        }
+      });
+
+      if (recordedEntries.length === 0) {
+        showToast("Enter at least one weight, rep, or note before saving.", true);
+        return;
+      }
+
+      // If user ran stopwatch for at least 5 minutes, use elapsed minutes unless manually changed
+      let durationMin = parseInt(draft.durationMinutes, 10) || workout.defaultMinutes || 55;
+      if (appState.timerSeconds >= 300 && String(draft.durationMinutes) === String(workout.defaultMinutes)) {
+        durationMin = Math.round(appState.timerSeconds / 60);
+      }
+
+      const sessionRecord = {
+        id: "sess_" + Date.now(),
+        date: todayIso,
+        timestamp: timestamp,
+        workoutId: workout.id,
+        workoutName: workout.name,
+        durationMinutes: durationMin,
+        entries: recordedEntries
+      };
+
+      appState.history.unshift(sessionRecord);
+      saveJson(STORAGE_KEYS.HISTORY, appState.history);
+
+      // Clear draft & reset stopwatch for next session
+      appState.drafts[workout.id] = {
+        durationMinutes: String(workout.defaultMinutes || 55),
+        entries: {}
+      };
+      saveJson(STORAGE_KEYS.DRAFTS, appState.drafts);
+
+      if (timerInterval) clearInterval(timerInterval);
+      appState.timerRunning = false;
+      appState.timerSeconds = 0;
+      const dot = document.getElementById("headerTimerDot");
+      if (dot) dot.className = "w-1.5 h-1.5 rounded-full bg-slate-400";
+
+      appState.selectedHistoryIndex = 0;
+      appState.healthChecked = {};
+      saveJson(STORAGE_KEYS.HEALTH_CHECKED, appState.healthChecked);
+
+      showToast("Saved " + workout.name + " (" + recordedEntries.length + " sets)!");
+      switchTab("health");
+    }
+
+    function loadSampleHistoryDemo() {
+      const yesterday = new Date(Date.now() - 86400000 * 2).toISOString().slice(0, 10);
+      const sampleSession = {
+        id: "sess_demo_" + Date.now(),
+        date: yesterday,
+        timestamp: new Date(Date.now() - 86400000 * 2).toISOString(),
+        workoutId: "chest_back",
+        workoutName: "Chest & Back",
+        durationMinutes: 53,
+        entries: [
+          { order: 1, exerciseId: "cb_01", exerciseName: "Wide Front Pull-Ups", round: "Round 1", timed: false, googleHealthActivity: getMappedActivity("Wide Front Pull-Ups"), weight: "", reps: "12", notes: "Unassisted" },
+          { order: 2, exerciseId: "cb_02", exerciseName: "Standard Push-Ups", round: "Round 1", timed: false, googleHealthActivity: getMappedActivity("Standard Push-Ups"), weight: "", reps: "25", notes: "Strict form" },
+          { order: 3, exerciseId: "cb_03", exerciseName: "Chin-Ups", round: "Round 1", timed: false, googleHealthActivity: getMappedActivity("Chin-Ups"), weight: "", reps: "14", notes: "" },
+          { order: 4, exerciseId: "cb_04", exerciseName: "Military Push-Ups", round: "Round 1", timed: false, googleHealthActivity: getMappedActivity("Military Push-Ups"), weight: "", reps: "20", notes: "" },
+          { order: 7, exerciseId: "cb_07", exerciseName: "Heavy Pants", round: "Round 1", timed: false, googleHealthActivity: getMappedActivity("Heavy Pants"), weight: "35", reps: "12", notes: "Dumbbells" },
+          { order: 9, exerciseId: "cb_09", exerciseName: "Lawnmowers", round: "Round 1", timed: false, googleHealthActivity: getMappedActivity("Lawnmowers"), weight: "40", reps: "12", notes: "Each arm" },
+          { order: 11, exerciseId: "cb_11", exerciseName: "Back Flys", round: "Round 1", timed: false, googleHealthActivity: getMappedActivity("Back Flys"), weight: "20", reps: "15", notes: "" },
+          { order: 12, exerciseId: "cb_12", exerciseName: "Diamond Push-Ups", round: "Round 1", timed: false, googleHealthActivity: getMappedActivity("Diamond Push-Ups"), weight: "", reps: "15", notes: "" }
+        ]
+      };
+      appState.history.unshift(sampleSession);
+      saveJson(STORAGE_KEYS.HISTORY, appState.history);
+      appState.selectedWorkoutId = "chest_back";
+      localStorage.setItem(STORAGE_KEYS.SELECTED_WORKOUT, "chest_back");
+      renderApp();
+      showToast("Loaded sample Chest & Back session for Last Time testing!");
+    }
+
+    // =========================================================================
+    // 5. GOOGLE HEALTH MAPPING MODAL
+    // =========================================================================
+    function openMappingModal(exerciseName) {
+      appState.editingExerciseName = exerciseName;
+      document.getElementById("modalExerciseName").textContent = exerciseName;
+      document.getElementById("modalMappingInput").value = getMappedActivity(exerciseName);
+
+      const suggestionsEl = document.getElementById("modalSuggestions");
+      suggestionsEl.innerHTML = COMMON_GH_ACTIVITIES.map(function (act) {
+        return '<button type="button" onclick="selectSuggestedActivity(\'' + escapeHtml(act) + '\')" ' +
+          'class="px-2 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-700 border border-slate-200 transition">' +
+          escapeHtml(act) +
+          '</button>';
+      }).join("");
+
+      const modal = document.getElementById("mappingModal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function selectSuggestedActivity(activityName) {
+      document.getElementById("modalMappingInput").value = activityName;
+    }
+
+    function closeMappingModal() {
+      const modal = document.getElementById("mappingModal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+      appState.editingExerciseName = null;
+    }
+
+    function saveMappingModal() {
+      const exName = appState.editingExerciseName;
+      if (!exName) return;
+      const newVal = document.getElementById("modalMappingInput").value.trim();
+      if (!newVal) {
+        showToast("Please enter a Google Health activity name.", true);
+        return;
+      }
+      if (newVal === DEFAULT_GH_MAPPINGS[exName]) {
+        delete appState.customMappings[exName];
+      } else {
+        appState.customMappings[exName] = newVal;
+      }
+      saveJson(STORAGE_KEYS.CUSTOM_MAPPINGS, appState.customMappings);
+      closeMappingModal();
+      renderApp();
+      showToast("Matched \"" + exName + "\" -> " + newVal);
+    }
+
+    function resetSingleMapping() {
+      const exName = appState.editingExerciseName;
+      if (!exName) return;
+      delete appState.customMappings[exName];
+      saveJson(STORAGE_KEYS.CUSTOM_MAPPINGS, appState.customMappings);
+      closeMappingModal();
+      renderApp();
+      showToast("Reset to default mapping");
+    }
+
+    function resetAllMappings() {
+      openConfirmModal(
+        "Reset All Activity Mappings?",
+        "This restores all P90X-to-Google-Health exercise names back to their built-in defaults.",
+        function () {
+          appState.customMappings = {};
+          saveJson(STORAGE_KEYS.CUSTOM_MAPPINGS, appState.customMappings);
+          renderApp();
+          showToast("All mappings reset to defaults");
+        }
+      );
+    }
+
+    // =========================================================================
+    // 6. GOOGLE HEALTH AGGREGATION & CLIPBOARD SUMMARY
+    // =========================================================================
+    function getActiveHealthSession() {
+      if (appState.history.length > 0 && appState.selectedHistoryIndex < appState.history.length) {
+        return {
+          isDraft: false,
+          session: appState.history[appState.selectedHistoryIndex]
+        };
+      }
+      const workout = getWorkoutById(appState.selectedWorkoutId);
+      const draft = getDraftForWorkout(workout.id);
+      const entries = [];
+      workout.exercises.forEach(function (exObj, idx) {
+        const val = draft.entries[exObj.id] || {};
+        if ((val.weight || "").trim() || (val.reps || "").trim()) {
+          entries.push({
+            order: idx + 1,
+            exerciseId: exObj.id,
+            exerciseName: exObj.name,
+            timed: Boolean(exObj.timed),
+            googleHealthActivity: getMappedActivity(exObj.name),
+            weight: (val.weight || "").trim(),
+            reps: (val.reps || "").trim(),
+            notes: (val.notes || "").trim()
+          });
+        }
+      });
+      return {
+        isDraft: true,
+        session: {
+          id: "live_draft",
+          date: new Date().toISOString().slice(0, 10),
+          workoutId: workout.id,
+          workoutName: workout.name + " (Unsaved Draft)",
+          durationMinutes: parseInt(draft.durationMinutes, 10) || workout.defaultMinutes || 55,
+          entries: entries
+        }
+      };
+    }
+
+    function aggregateForGoogleHealth(session) {
+      const map = new Map();
+      (session.entries || []).forEach(function (entry) {
+        const ghName = getMappedActivity(entry.exerciseName);
+        if (!map.has(ghName)) {
+          map.set(ghName, {
+            activity: ghName,
+            sets: 0,
+            totalReps: 0,
+            totalSeconds: 0,
+            maxWeight: 0,
+            hasWeight: false,
+            sourceExercises: new Set()
+          });
+        }
+        const agg = map.get(ghName);
+        agg.sets += 1;
+        agg.sourceExercises.add(entry.exerciseName);
+
+        const numReps = parseFloat(entry.reps);
+        if (!isNaN(numReps) && numReps > 0) {
+          if (entry.timed) {
+            agg.totalSeconds += numReps;
+          } else {
+            agg.totalReps += numReps;
+          }
+        }
+
+        const numWeight = parseFloat(entry.weight);
+        if (!isNaN(numWeight) && numWeight > 0) {
+          agg.hasWeight = true;
+          if (numWeight > agg.maxWeight) {
+            agg.maxWeight = numWeight;
+          }
+        }
+      });
+
+      return Array.from(map.values()).map(function (item) {
+        return {
+          activity: item.activity,
+          sets: item.sets,
+          totalReps: item.totalReps,
+          totalSeconds: item.totalSeconds,
+          maxWeight: item.maxWeight,
+          hasWeight: item.hasWeight,
+          sourceList: Array.from(item.sourceExercises).join(", ")
+        };
+      });
+    }
+
+    function buildGoogleHealthSummaryText(session, aggregated) {
+      const cleanName = session.workoutName.replace(" (Unsaved Draft)", "");
+      const estCalories = Math.round((session.durationMinutes || 50) * 6.5);
+      const lines = [];
+      lines.push("Log strength training workout: P90X " + cleanName);
+      lines.push("Date: " + session.date + " | Duration: " + session.durationMinutes + " min | Est. Calories: ~" + estCalories + " kcal");
+      lines.push("Exercises:");
+
+      aggregated.forEach(function (item) {
+        const parts = [];
+        parts.push(item.sets + (item.sets === 1 ? " set" : " sets"));
+        if (item.totalReps > 0) {
+          parts.push(item.totalReps + " total reps");
+        }
+        if (item.totalSeconds > 0) {
+          parts.push(item.totalSeconds + " total sec");
+        }
+        if (item.hasWeight && item.maxWeight > 0) {
+          parts.push("up to " + item.maxWeight + " lbs");
+        }
+        lines.push("- " + item.activity + ": " + parts.join(", "));
+      });
+
+      return lines.join("\n");
+    }
+
+    function copyTextToClipboard(text, successMsg) {
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      textarea.setAttribute("readonly", "");
+      textarea.style.position = "fixed";
+      textarea.style.left = "-9999px";
+      document.body.appendChild(textarea);
+      textarea.select();
+      textarea.setSelectionRange(0, textarea.value.length);
+      let ok = false;
+      try {
+        ok = document.execCommand("copy");
+      } catch (err) {
+        ok = false;
+      }
+      document.body.removeChild(textarea);
+      if (ok) {
+        showToast(successMsg || "Copied to clipboard!");
+      } else {
+        showToast("Could not copy automatically. Long-press text to copy.", true);
+      }
+    }
+
+    function toggleHealthCheck(key) {
+      appState.healthChecked[key] = !appState.healthChecked[key];
+      saveJson(STORAGE_KEYS.HEALTH_CHECKED, appState.healthChecked);
+      renderApp();
+    }
+
+    // =========================================================================
+    // 7. HISTORY MANAGEMENT & LOCAL CSV / TSV / JSON EXPORT
+    // =========================================================================
+    function toggleSessionExpand(sessionId) {
+      appState.expandedSessionIds[sessionId] = !appState.expandedSessionIds[sessionId];
+      renderApp();
+    }
+
+    function loadSessionIntoHealthBridge(sessionId) {
+      const idx = appState.history.findIndex(function (s) { return s.id === sessionId; });
+      if (idx === -1) return;
+      appState.selectedHistoryIndex = idx;
+      switchTab("health");
+      showToast("Loaded session into Google Health Bridge");
+    }
+
+    function deleteHistorySession(sessionId) {
+      openConfirmModal(
+        "Delete Workout Session?",
+        "This will permanently remove this logged workout from your local history.",
+        function () {
+          appState.history = appState.history.filter(function (s) { return s.id !== sessionId; });
+          saveJson(STORAGE_KEYS.HISTORY, appState.history);
+          if (appState.selectedHistoryIndex >= appState.history.length) {
+            appState.selectedHistoryIndex = 0;
+          }
+          renderApp();
+          showToast("Deleted workout session");
+        }
+      );
+    }
+
+    function computeHistoryStats() {
+      const totalWorkouts = appState.history.length;
+      const sevenDaysAgo = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
+      let weekSessions = 0;
+      let totalSets = 0;
+      let totalReps = 0;
+
+      appState.history.forEach(function (sess) {
+        if (sess.date && sess.date >= sevenDaysAgo) {
+          weekSessions += 1;
+        }
+        (sess.entries || []).forEach(function (entry) {
+          totalSets += 1;
+          const r = parseFloat(entry.reps);
+          if (!isNaN(r) && r > 0 && !entry.timed) {
+            totalReps += r;
+          }
+        });
+      });
+
+      return {
+        totalWorkouts: totalWorkouts,
+        weekSessions: weekSessions,
+        totalSets: totalSets,
+        totalReps: totalReps
+      };
+    }
+
+    function buildFlatExportRows() {
+      const rows = [[
+        "Date", "Workout", "Duration_Min", "Set_Order", "P90X_Exercise",
+        "Google_Health_Activity", "Weight_Lbs", "Reps_Or_Sec", "Notes"
+      ]];
+      appState.history.forEach(function (sess) {
+        (sess.entries || []).forEach(function (entry) {
+          rows.push([
+            sess.date,
+            sess.workoutName,
+            String(sess.durationMinutes || ""),
+            String(entry.order || ""),
+            entry.exerciseName || "",
+            getMappedActivity(entry.exerciseName || ""),
+            entry.weight || "",
+            entry.reps || "",
+            entry.notes || ""
+          ]);
+        });
+      });
+      return rows;
+    }
+
+    function downloadCsvExport() {
+      if (appState.history.length === 0) {
+        showToast("No saved workouts to export yet.", true);
+        return;
+      }
+      const rows = buildFlatExportRows();
+      const csv = rows.map(function (r) {
+        return r.map(function (cell) {
+          const str = String(cell || "");
+          return /[",\n]/.test(str) ? '"' + str.replace(/"/g, '""') + '"' : str;
+        }).join(",");
+      }).join("\n");
+
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "p90x-workout-log-" + new Date().toISOString().slice(0, 10) + ".csv";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast("Downloaded CSV for Google Sheets");
+    }
+
+    function copyTsvForSheets() {
+      if (appState.history.length === 0) {
+        showToast("No saved workouts to copy yet.", true);
+        return;
+      }
+      const rows = buildFlatExportRows();
+      const tsv = rows.map(function (r) {
+        return r.map(function (cell) {
+          return String(cell || "").replace(/\t|\n/g, " ");
+        }).join("\t");
+      }).join("\n");
+      copyTextToClipboard(tsv, "Copied TSV! Paste directly into Google Sheets.");
+    }
+
+    function downloadJsonBackup() {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        history: appState.history,
+        customMappings: appState.customMappings
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "p90x-backup-" + new Date().toISOString().slice(0, 10) + ".json";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast("Downloaded JSON backup");
+    }
+
+    function triggerJsonImport() {
+      const input = document.getElementById("jsonImportInput");
+      if (input) input.click();
+    }
+
+    function handleJsonImport(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (parsed && Array.isArray(parsed.history)) {
+            appState.history = parsed.history;
+            saveJson(STORAGE_KEYS.HISTORY, appState.history);
+          }
+          if (parsed && parsed.customMappings && typeof parsed.customMappings === "object") {
+            appState.customMappings = parsed.customMappings;
+            saveJson(STORAGE_KEYS.CUSTOM_MAPPINGS, appState.customMappings);
+          }
+          renderApp();
+          showToast("Restored " + appState.history.length + " workout sessions!");
+        } catch (err) {
+          showToast("Invalid backup JSON file.", true);
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // =========================================================================
+    // 8. VIEW RENDERERS (WORKOUT, GOOGLE HEALTH, HISTORY)
+    // =========================================================================
+    function renderWorkoutView() {
+      const workout = getWorkoutById(appState.selectedWorkoutId);
+      const draft = getDraftForWorkout(workout.id);
+      const lastSession = getLastSessionForWorkout(workout.id);
+
+      // Compact wrapping workout selector pills for the 6 resistance & core routines
+      const workoutPillsHtml = P90X_WORKOUTS.map(function (w) {
+        const isSelected = w.id === workout.id;
+        return '<button type="button" onclick="selectWorkout(\'' + w.id + '\')" ' +
+          'class="px-2.5 py-1.5 rounded-xl border text-left transition active:scale-[0.97] inline-flex items-center gap-1.5 ' +
+          (isSelected
+            ? 'border-blue-600 bg-blue-600 text-white shadow-2xs'
+            : 'border-slate-200 bg-slate-50 text-slate-800 hover:border-slate-300 hover:bg-slate-100') + '">' +
+          '<span class="text-[11px] font-bold leading-tight whitespace-nowrap">' + escapeHtml(w.shortName) + '</span>' +
+          '<span class="px-1.5 py-0.2 rounded-md text-[10px] font-bold ' +
+          (isSelected ? 'bg-blue-500 text-white' : 'bg-white text-slate-500 border border-slate-200') + '">' +
+          w.exercises.length +
+          '</span>' +
+          '</button>';
+      }).join("");
+
+      // Optional empty-state demo helper when user has zero saved history
+      const emptyDemoBanner = appState.history.length === 0
+        ? '<div class="bg-blue-50/80 border border-blue-200 rounded-2xl p-3 flex items-center justify-between gap-2">' +
+            '<div class="min-w-0">' +
+              '<p class="text-xs font-extrabold text-blue-900">New to the logger?</p>' +
+              '<p class="text-[11px] text-blue-700 leading-snug">Load a sample Chest &amp; Back log to preview Last Time &amp; Google Health output.</p>' +
+            '</div>' +
+            '<button type="button" onclick="loadSampleHistoryDemo()" ' +
+              'class="px-2.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold shrink-0 shadow-2xs transition">' +
+              'Load Demo' +
+            '</button>' +
+          '</div>'
+        : '';
+
+      // Exercise cards list
+      const exerciseCardsHtml = workout.exercises.map(function (exObj, idx) {
+        const current = draft.entries[exObj.id] || { weight: "", reps: "", notes: "" };
+        const lastInfo = getLastEntryForExercise(workout.id, exObj);
+        const last = lastInfo ? lastInfo.entry : null;
+        const mappedGh = getMappedActivity(exObj.name);
+        const isCustomMap = Boolean(appState.customMappings[exObj.name]);
+        const repsLabel = exObj.timed ? "Sec" : "Reps";
+        const repsPlaceholder = exObj.timed ? "60" : "12";
+
+        let lastSummaryText = "No prior log";
+        if (last) {
+          const parts = [];
+          if (last.weight) parts.push(last.weight + " lbs");
+          if (last.reps) parts.push(last.reps + (exObj.timed ? "s" : " reps"));
+          if (last.notes) parts.push("\"" + last.notes + "\"");
+          lastSummaryText = parts.join(" • ") || "Logged";
+        }
+
+        return '<div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-2xs space-y-2.5">' +
+          // Top row: Set number + Exercise Name + clickable Google Health badge
+          '<div class="flex items-start justify-between gap-2">' +
+            '<div class="min-w-0">' +
+              '<div class="flex items-center gap-1.5">' +
+                '<span class="inline-flex items-center justify-center w-5 h-5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-extrabold shrink-0">' + (idx + 1) + '</span>' +
+                '<h3 class="text-sm font-extrabold text-slate-900 leading-snug">' + escapeHtml(exObj.name) + '</h3>' +
+              '</div>' +
+              (exObj.round ? '<span class="inline-block mt-0.5 ml-6 text-[10px] font-semibold text-slate-400">' + escapeHtml(exObj.round) + '</span>' : '') +
+            '</div>' +
+            '<button type="button" onclick="openMappingModal(\'' + escapeHtml(exObj.name) + '\')" ' +
+              'class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold border shrink-0 transition ' +
+              (isCustomMap
+                ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100') + '">' +
+              '<span>&hearts; GH: ' + escapeHtml(mappedGh) + '</span>' +
+            '</button>' +
+          '</div>' +
+
+          // Second row: Last Time badge + Copy Last button
+          '<div class="flex items-center justify-between gap-2 bg-slate-50 rounded-xl px-2.5 py-1.5 border border-slate-100">' +
+            '<div class="text-[11px] text-slate-600 truncate">' +
+              '<span class="font-bold text-slate-500 uppercase text-[10px] mr-1">Last:</span>' +
+              '<span class="font-semibold text-slate-800">' + escapeHtml(lastSummaryText) + '</span>' +
+            '</div>' +
+            (last
+              ? '<button type="button" onclick="copyLastSingle(\'' + exObj.id + '\')" ' +
+                'class="px-2 py-0.5 rounded-lg bg-white border border-slate-200 text-[10px] font-bold text-blue-600 hover:bg-blue-50 shrink-0 transition">' +
+                'Copy Last' +
+                '</button>'
+              : '') +
+          '</div>' +
+
+          // Equal 2-column Weight & Reps row on top, full-width Notes underneath
+          '<div class="space-y-2">' +
+            '<div class="grid grid-cols-2 gap-2.5">' +
+              '<div>' +
+                '<label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Weight (lbs)</label>' +
+                '<input type="text" inputmode="decimal" value="' + escapeHtml(current.weight) + '" ' +
+                  'oninput="updateDraftEntry(\'' + exObj.id + '\', \'weight\', this.value)" ' +
+                  'placeholder="' + escapeHtml(last && last.weight ? last.weight : 'BW') + '" ' +
+                  'class="w-full h-11 px-3 rounded-xl bg-slate-50 border border-slate-300 text-center text-base font-bold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />' +
+              '</div>' +
+              '<div>' +
+                '<label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">' + repsLabel + '</label>' +
+                '<input type="text" inputmode="numeric" value="' + escapeHtml(current.reps) + '" ' +
+                  'oninput="updateDraftEntry(\'' + exObj.id + '\', \'reps\', this.value)" ' +
+                  'placeholder="' + escapeHtml(last && last.reps ? last.reps : repsPlaceholder) + '" ' +
+                  'class="w-full h-11 px-3 rounded-xl bg-slate-50 border border-slate-300 text-center text-base font-bold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />' +
+              '</div>' +
+            '</div>' +
+            '<div>' +
+              '<label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Notes</label>' +
+              '<input type="text" value="' + escapeHtml(current.notes) + '" ' +
+                'oninput="updateDraftEntry(\'' + exObj.id + '\', \'notes\', this.value)" ' +
+                'placeholder="Form, band color, assist..." ' +
+                'class="w-full h-10 px-3 rounded-xl bg-slate-50 border border-slate-300 text-xs font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+      }).join("");
+
+      return '<div class="space-y-3">' +
+        emptyDemoBanner +
+
+        // Compact Workout Selector & Quick Action Bar
+        '<div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-2xs space-y-2.5">' +
+          '<div class="flex items-center justify-between">' +
+            '<span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Select Workout</span>' +
+            (lastSession
+              ? '<span class="text-[10px] font-semibold text-slate-500">Last done: <strong class="text-slate-800">' + escapeHtml(lastSession.date) + '</strong></span>'
+              : '<span class="text-[10px] font-medium text-slate-400">No prior log</span>') +
+          '</div>' +
+
+          '<div class="flex flex-wrap gap-1.5">' +
+            workoutPillsHtml +
+          '</div>' +
+
+          // Quick Action Bar: Duration + Fill All Last + Clear + Save Workout
+          '<div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-1.5">' +
+            '<div class="flex items-center gap-1">' +
+              '<label class="text-[10px] font-bold uppercase text-slate-500">Min:</label>' +
+              '<input type="number" inputmode="numeric" value="' + escapeHtml(draft.durationMinutes) + '" ' +
+                'oninput="updateDraftDuration(this.value)" ' +
+                'class="w-12 h-8 px-1.5 rounded-lg bg-slate-50 border border-slate-300 text-center text-xs font-bold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />' +
+            '</div>' +
+
+            '<div class="flex items-center gap-1.5">' +
+              '<button type="button" onclick="fillAllLast()" ' +
+                'class="px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-bold transition">' +
+                'Fill All Last' +
+              '</button>' +
+              '<button type="button" onclick="clearCurrentDraft()" ' +
+                'class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold transition">' +
+                'Clear' +
+              '</button>' +
+              '<button type="button" onclick="finishAndSaveWorkout()" ' +
+                'class="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shadow-2xs transition">' +
+                'Save Workout' +
+              '</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+
+        // Exercise Cards
+        '<div class="space-y-2.5">' +
+          exerciseCardsHtml +
+        '</div>' +
+
+        // Bottom Finish & Log Workout CTA
+        '<div class="pt-1 pb-4">' +
+          '<button type="button" onclick="finishAndSaveWorkout()" ' +
+            'class="w-full py-3.5 px-4 rounded-2xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-extrabold text-sm shadow-md transition flex items-center justify-center gap-2">' +
+            '<span>Finish &amp; Log Workout</span>' +
+          '</button>' +
+        '</div>' +
+      '</div>';
+    }
+
+    function renderGoogleHealthView() {
+      const active = getActiveHealthSession();
+      const session = active.session;
+      const aggregated = aggregateForGoogleHealth(session);
+      const summaryText = buildGoogleHealthSummaryText(session, aggregated);
+      const estCalories = Math.round((session.durationMinutes || 50) * 6.5);
+
+      // Session Selector Dropdown if user has saved sessions
+      const historySelectorHtml = appState.history.length > 0
+        ? '<div class="flex items-center justify-between gap-2 bg-slate-50 p-2 rounded-xl border border-slate-200">' +
+            '<label class="text-[11px] font-bold text-slate-600 shrink-0">Session:</label>' +
+            '<select onchange="appState.selectedHistoryIndex = parseInt(this.value, 10); renderApp();" ' +
+              'class="flex-1 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500">' +
+              appState.history.map(function (h, i) {
+                return '<option value="' + i + '"' + (i === appState.selectedHistoryIndex ? ' selected' : '') + '>' +
+                  escapeHtml(h.date + " — " + h.workoutName + " (" + h.entries.length + " sets)") +
+                  '</option>';
+              }).join("") +
+            '</select>' +
+          '</div>'
+        : '';
+
+      // Collapsible P90X -> Google Health Activity Mapping Editor
+      const filterTerm = (appState.mappingSearchFilter || "").toLowerCase();
+      const allExerciseNames = Object.keys(DEFAULT_GH_MAPPINGS).sort();
+      const filteredNames = allExerciseNames.filter(function (name) {
+        const gh = getMappedActivity(name);
+        return !filterTerm ||
+          name.toLowerCase().indexOf(filterTerm) !== -1 ||
+          gh.toLowerCase().indexOf(filterTerm) !== -1;
+      });
+      const customCount = Object.keys(appState.customMappings).length;
+
+      const mappingEditorCard = '<div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-2xs space-y-2.5">' +
+        '<button type="button" onclick="appState.mappingEditorOpen = !appState.mappingEditorOpen; renderApp();" ' +
+          'class="w-full flex items-center justify-between text-left">' +
+          '<div>' +
+            '<h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">P90X &rarr; Google Health Mapping Table</h3>' +
+            '<p class="text-[11px] text-slate-500 mt-0.5">' + allExerciseNames.length + ' moves pre-mapped' + (customCount > 0 ? ' (' + customCount + ' customized)' : '') + '</p>' +
+          '</div>' +
+          '<span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-extrabold">' +
+            (appState.mappingEditorOpen ? 'Hide' : 'Customize') +
+          '</span>' +
+        '</button>' +
+        (appState.mappingEditorOpen
+          ? '<div class="pt-2 border-t border-slate-100 space-y-2.5">' +
+              '<div class="flex items-center gap-2">' +
+                '<input type="text" value="' + escapeHtml(appState.mappingSearchFilter) + '" ' +
+                  'oninput="appState.mappingSearchFilter = this.value; renderApp();" ' +
+                  'placeholder="Filter P90X or Google Health activity..." ' +
+                  'class="flex-1 h-9 px-3 rounded-xl bg-slate-50 border border-slate-300 text-xs font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />' +
+                (customCount > 0
+                  ? '<button type="button" onclick="resetAllMappings()" ' +
+                      'class="px-2.5 h-9 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-bold shrink-0">' +
+                      'Reset All' +
+                    '</button>'
+                  : '') +
+              '</div>' +
+              '<div class="max-h-72 overflow-y-auto divide-y divide-slate-100">' +
+                filteredNames.map(function (exName) {
+                  const ghName = getMappedActivity(exName);
+                  const isCustom = Boolean(appState.customMappings[exName]);
+                  return '<div class="flex items-center justify-between gap-2 py-2">' +
+                    '<div class="min-w-0">' +
+                      '<p class="text-xs font-bold text-slate-900 truncate">' + escapeHtml(exName) + '</p>' +
+                      '<p class="text-[11px] font-semibold ' + (isCustom ? 'text-emerald-600' : 'text-slate-500') + ' truncate">' +
+                        '&rarr; ' + escapeHtml(ghName) + (isCustom ? ' (Custom)' : '') +
+                      '</p>' +
+                    '</div>' +
+                    '<button type="button" onclick="openMappingModal(\'' + escapeHtml(exName) + '\')" ' +
+                      'class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 text-[11px] font-bold shrink-0 transition">' +
+                      'Edit' +
+                    '</button>' +
+                  '</div>';
+                }).join("") +
+              '</div>' +
+            '</div>'
+          : '') +
+      '</div>';
+
+      if (aggregated.length === 0) {
+        return '<div class="space-y-3">' +
+          '<div class="bg-white rounded-2xl border border-slate-200 p-5 text-center space-y-3 shadow-2xs">' +
+            '<div class="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto font-extrabold text-xl">&hearts;</div>' +
+            '<h2 class="text-base font-extrabold text-slate-900">No Workout Logged Yet</h2>' +
+            '<p class="text-xs text-slate-600 leading-relaxed">Log your sets in the <strong>Workout</strong> tab first, and this screen will automatically combine your P90X exercises into Google Health activities ready for Ask Coach.</p>' +
+            '<button type="button" onclick="switchTab(\'workout\')" class="px-4 py-2.5 rounded-xl bg-blue-600 text-white text-xs font-bold shadow-xs">Go to Workout Logger</button>' +
+          '</div>' +
+          mappingEditorCard +
+        '</div>';
+      }
+
+      // Checklist items
+      const checklistHtml = aggregated.map(function (item) {
+        const checkKey = session.id + "_" + item.activity;
+        const isChecked = Boolean(appState.healthChecked[checkKey]);
+
+        const metrics = [];
+        metrics.push(item.sets + (item.sets === 1 ? " set" : " sets"));
+        if (item.totalReps > 0) metrics.push(item.totalReps + " reps");
+        if (item.totalSeconds > 0) metrics.push(item.totalSeconds + " sec");
+        if (item.hasWeight && item.maxWeight > 0) metrics.push("max " + item.maxWeight + " lbs");
+
+        return '<button type="button" onclick="toggleHealthCheck(\'' + escapeHtml(checkKey) + '\')" ' +
+          'class="w-full text-left p-3 rounded-xl border transition flex items-start gap-3 ' +
+          (isChecked
+            ? 'bg-emerald-50/70 border-emerald-200 opacity-75'
+            : 'bg-white border-slate-200 hover:border-blue-300') + '">' +
+          '<div class="mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 ' +
+            (isChecked ? 'bg-emerald-600 border-emerald-600 text-white' : 'border-slate-300 bg-slate-50') + '">' +
+            (isChecked ? '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' : '') +
+          '</div>' +
+          '<div class="flex-1 min-w-0">' +
+            '<div class="flex items-center justify-between gap-2">' +
+              '<span class="text-sm font-extrabold ' + (isChecked ? 'line-through text-slate-500' : 'text-slate-900') + '">' +
+                escapeHtml(item.activity) +
+              '</span>' +
+              '<span class="text-xs font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-lg shrink-0">' +
+                escapeHtml(metrics.join(" • ")) +
+              '</span>' +
+            '</div>' +
+            '<p class="text-[11px] text-slate-500 mt-0.5 truncate">From P90X: ' + escapeHtml(item.sourceList) + '</p>' +
+          '</div>' +
+        '</button>';
+      }).join("");
+
+      return '<div class="space-y-3">' +
+        // Top Card: Copy for Google Health Ask Coach
+        '<div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-2xs space-y-3">' +
+          '<div class="flex items-center justify-between gap-2">' +
+            '<div>' +
+              '<span class="text-[10px] font-extrabold uppercase tracking-wider text-rose-600">Google Health Bridge</span>' +
+              '<h2 class="text-base font-extrabold text-slate-900">' + escapeHtml(session.workoutName) + '</h2>' +
+            '</div>' +
+            '<div class="text-right shrink-0">' +
+              '<span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-[11px] font-bold">' +
+                session.durationMinutes + ' min • ~' + estCalories + ' kcal' +
+              '</span>' +
+            '</div>' +
+          '</div>' +
+
+          historySelectorHtml +
+
+          '<div class="bg-slate-900 text-slate-100 rounded-xl p-3 text-xs font-mono leading-relaxed whitespace-pre-wrap select-all">' +
+            escapeHtml(summaryText) +
+          '</div>' +
+
+          '<button type="button" id="copyGhSummaryBtn" ' +
+            'class="w-full py-3 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-[0.99] text-white font-extrabold text-xs shadow-sm transition flex items-center justify-center gap-2">' +
+            '<span>Copy Google Health Summary Text</span>' +
+          '</button>' +
+          '<p class="text-[11px] text-slate-500 text-center">Paste directly into <strong>Ask Coach</strong> inside Google Health to log the entire session at once.</p>' +
+        '</div>' +
+
+        // Tap-off Checklist Card
+        '<div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-2xs space-y-2.5">' +
+          '<div class="flex items-center justify-between">' +
+            '<h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Manual Entry Checklist (' + aggregated.length + ')</h3>' +
+            '<span class="text-[10px] font-semibold text-slate-400">Tap to check off</span>' +
+          '</div>' +
+          '<div class="space-y-2">' +
+            checklistHtml +
+          '</div>' +
+        '</div>' +
+
+        // Collapsible Activity Mapping Editor
+        mappingEditorCard +
+      '</div>';
+    }
+
+    function renderHistoryView() {
+      const stats = computeHistoryStats();
+
+      // Filter pills: All + 6 workouts
+      const filterOptions = [{ id: "all", label: "All" }].concat(
+        P90X_WORKOUTS.map(function (w) { return { id: w.id, label: w.shortName }; })
+      );
+
+      const filterPillsHtml = filterOptions.map(function (opt) {
+        const active = appState.historyFilterWorkoutId === opt.id;
+        return '<button type="button" onclick="appState.historyFilterWorkoutId = \'' + opt.id + '\'; renderApp();" ' +
+          'class="px-2.5 py-1 rounded-xl text-[11px] font-bold border transition whitespace-nowrap ' +
+          (active
+            ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
+            : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100') + '">' +
+          escapeHtml(opt.label) +
+        '</button>';
+      }).join("");
+
+      const filteredSessions = appState.history.filter(function (s) {
+        return appState.historyFilterWorkoutId === "all" || s.workoutId === appState.historyFilterWorkoutId;
+      });
+
+      const sessionsHtml = filteredSessions.length === 0
+        ? '<div class="bg-white rounded-2xl border border-slate-200 p-5 text-center space-y-2 shadow-2xs">' +
+            '<p class="text-sm font-extrabold text-slate-800">No Sessions Found</p>' +
+            '<p class="text-xs text-slate-500">Complete a workout in the Workout tab to build your progress history.</p>' +
+          '</div>'
+        : filteredSessions.map(function (sess) {
+            const isExpanded = Boolean(appState.expandedSessionIds[sess.id]);
+            const entryCount = (sess.entries || []).length;
+
+            const detailsHtml = isExpanded
+              ? '<div class="pt-2.5 mt-2.5 border-t border-slate-100 space-y-2">' +
+                  '<div class="divide-y divide-slate-100">' +
+                    (sess.entries || []).map(function (entry) {
+                      const metricParts = [];
+                      if (entry.weight) metricParts.push(entry.weight + " lbs");
+                      if (entry.reps) metricParts.push(entry.reps + (entry.timed ? "s" : " reps"));
+                      return '<div class="py-1.5 flex items-start justify-between gap-2 text-xs">' +
+                        '<div class="min-w-0">' +
+                          '<p class="font-bold text-slate-900">' + escapeHtml(entry.exerciseName) + '</p>' +
+                          '<p class="text-[10px] text-slate-500">&hearts; ' + escapeHtml(getMappedActivity(entry.exerciseName)) +
+                            (entry.notes ? ' • <span class="italic text-slate-600">"' + escapeHtml(entry.notes) + '"</span>' : '') +
+                          '</p>' +
+                        '</div>' +
+                        '<span class="font-extrabold text-slate-800 bg-slate-100 px-2 py-0.5 rounded-md text-[11px] shrink-0">' +
+                          escapeHtml(metricParts.join(" × ") || "Logged") +
+                        '</span>' +
+                      '</div>';
+                    }).join("") +
+                  '</div>' +
+                  '<div class="pt-2 flex items-center justify-between gap-2">' +
+                    '<button type="button" onclick="loadSessionIntoHealthBridge(\'' + escapeHtml(sess.id) + '\')" ' +
+                      'class="flex-1 py-2 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition">' +
+                      'Load into Google Health Bridge' +
+                    '</button>' +
+                    '<button type="button" onclick="deleteHistorySession(\'' + escapeHtml(sess.id) + '\')" ' +
+                      'class="py-2 px-3 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-700 text-xs font-bold transition">' +
+                      'Delete' +
+                    '</button>' +
+                  '</div>' +
+                '</div>'
+              : '';
+
+            return '<div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-2xs">' +
+              '<button type="button" onclick="toggleSessionExpand(\'' + escapeHtml(sess.id) + '\')" ' +
+                'class="w-full flex items-center justify-between gap-2 text-left">' +
+                '<div class="min-w-0">' +
+                  '<div class="flex items-center gap-2">' +
+                    '<span class="text-sm font-extrabold text-slate-900 truncate">' + escapeHtml(sess.workoutName) + '</span>' +
+                    '<span class="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 text-[10px] font-bold shrink-0">' +
+                      entryCount + (entryCount === 1 ? ' set' : ' sets') +
+                    '</span>' +
+                  '</div>' +
+                  '<p class="text-[11px] text-slate-500 mt-0.5">' + escapeHtml(sess.date) + ' • ' + (sess.durationMinutes || 55) + ' min</p>' +
+                '</div>' +
+                '<span class="text-xs font-bold text-slate-400 shrink-0">' + (isExpanded ? '▲' : '▼') + '</span>' +
+              '</button>' +
+              detailsHtml +
+            '</div>';
+          }).join("");
+
+      return '<div class="space-y-3">' +
+        // Summary Stats Cards
+        '<div class="grid grid-cols-3 gap-2">' +
+          '<div class="bg-white rounded-2xl border border-slate-200 p-3 text-center shadow-2xs">' +
+            '<p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Workouts</p>' +
+            '<p class="text-xl font-extrabold text-slate-900 mt-0.5">' + stats.totalWorkouts + '</p>' +
+          '</div>' +
+          '<div class="bg-white rounded-2xl border border-slate-200 p-3 text-center shadow-2xs">' +
+            '<p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Last 7 Days</p>' +
+            '<p class="text-xl font-extrabold text-blue-600 mt-0.5">' + stats.weekSessions + '</p>' +
+          '</div>' +
+          '<div class="bg-white rounded-2xl border border-slate-200 p-3 text-center shadow-2xs">' +
+            '<p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total Reps</p>' +
+            '<p class="text-xl font-extrabold text-emerald-600 mt-0.5">' + stats.totalReps.toLocaleString() + '</p>' +
+          '</div>' +
+        '</div>' +
+
+        // Filter Pills
+        '<div class="flex flex-wrap gap-1.5">' +
+          filterPillsHtml +
+        '</div>' +
+
+        // Session List
+        '<div class="space-y-2.5">' +
+          sessionsHtml +
+        '</div>' +
+
+        // Local Backup & Export Section (No Cloud API / OAuth)
+        '<div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-2xs space-y-2.5">' +
+          '<div class="flex items-center justify-between">' +
+            '<h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Local Backup &amp; Export</h3>' +
+            '<span class="text-[10px] font-semibold text-slate-400">Stored on device</span>' +
+          '</div>' +
+          '<div class="grid grid-cols-2 gap-2">' +
+            '<button type="button" onclick="downloadCsvExport()" ' +
+              'class="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition">' +
+              'Export CSV (Sheets)' +
+            '</button>' +
+            '<button type="button" onclick="copyTsvForSheets()" ' +
+              'class="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition">' +
+              'Copy TSV' +
+            '</button>' +
+            '<button type="button" onclick="downloadJsonBackup()" ' +
+              'class="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition">' +
+              'Download JSON Backup' +
+            '</button>' +
+            '<button type="button" onclick="triggerJsonImport()" ' +
+              'class="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition">' +
+              'Restore JSON Backup' +
+            '</button>' +
+            '<input type="file" id="jsonImportInput" accept=".json,application/json" onchange="handleJsonImport(event)" class="hidden" />' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    }
+
+    // =========================================================================
+    // 9. MAIN RENDER LOOP
+    // =========================================================================
+    function renderApp() {
+      updateHeaderBadges();
+      const mainEl = document.getElementById("appMain");
+      if (!mainEl) return;
+
+      if (appState.activeTab === "workout") {
+        mainEl.innerHTML = renderWorkoutView();
+      } else if (appState.activeTab === "health") {
+        mainEl.innerHTML = renderGoogleHealthView();
+        const copyBtn = document.getElementById("copyGhSummaryBtn");
+        if (copyBtn) {
+          copyBtn.addEventListener("click", function () {
+            const active = getActiveHealthSession();
+            const agg = aggregateForGoogleHealth(active.session);
+            const txt = buildGoogleHealthSummaryText(active.session, agg);
+            copyTextToClipboard(txt, "Copied summary! Paste into Google Health Ask Coach.");
+          });
+        }
+      } else if (appState.activeTab === "history") {
+        mainEl.innerHTML = renderHistoryView();
+      }
+    }
+
+    window.onload = function () {
+      renderApp();
+    };
+  </script>
+</body>
+</html>
